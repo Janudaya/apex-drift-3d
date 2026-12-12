@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>APEX DRIFT 3D: UNDERGROUND — Need for Speed Street Edition</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="game-shell">
+    <canvas id="game-canvas"></canvas>
+    <canvas id="fx-canvas"></canvas>
+
+    <!-- Top-left: Race / Pursuit Info -->
+    <div id="hud-top-left" class="hud-panel hidden">
+      <div class="stat-group">
+        <span id="hud-pos-label" class="stat-label">POS</span>
+        <span id="hud-pos" class="stat-value accent">1<small>/4</small></span>
+      </div>
+      <div class="stat-divider"></div>
+      <div class="stat-group">
+        <span id="hud-lap-label" class="stat-label">LAP</span>
+        <span id="hud-lap" class="stat-value">1<small>/3</small></span>
+      </div>
+      <div class="stat-divider"></div>
+      <div class="stat-group">
+        <span class="stat-label">TIME</span>
+        <span id="hud-time" class="stat-value mono">00:00.00</span>
+      </div>
+      <div class="stat-divider"></div>
+      <div class="stat-group">
+        <span id="hud-best-label" class="stat-label">BEST</span>
+        <span id="hud-best" class="stat-value mono dim">--:--.--</span>
+      </div>
+    </div>
+
+    <!-- Top-center: NFS Pursuit Heat / Busted / Evade Meter -->
+    <div id="pursuit-hud" class="hud-panel hidden">
+      <div class="pursuit-top">
+        <span id="pursuit-heat" class="heat-badge">🔥 HEAT 1</span>
+        <span id="pursuit-status-text" class="pursuit-status">PURSUIT IN PROGRESS</span>
+        <span id="pursuit-bounty" class="bounty-text">$0</span>
+      </div>
+      <div class="pursuit-bar-track">
+        <div id="pursuit-bar-fill" class="pursuit-bar-fill"></div>
+      </div>
+    </div>
+
+    <!-- Top-right: Minimap & Controls -->
+    <div id="hud-top-right" class="hidden">
+      <div class="hud-actions">
+        <div class="cash-pill" id="hud-cash-pill">$1,500</div>
+        <button id="btn-cam" class="icon-btn" title="Switch Camera (V)">📷</button>
+        <button id="btn-mute" class="icon-btn" title="Toggle Sound (M)">🔊</button>
+        <button id="btn-pause" class="icon-btn" title="Pause (Esc / P)">⏸</button>
+      </div>
+      <div class="minimap-wrap">
+        <canvas id="minimap-canvas" width="160" height="160"></canvas>
+      </div>
+    </div>
+
+    <!-- Center alerts & event feed -->
+    <div id="radio-banner" class="hidden">
+      <span class="radio-dot"></span>
+      <span id="radio-text">DISPATCH: Suspect spotted...</span>
+    </div>
+    <div id="center-banner" class="hidden"></div>
+    <div id="wrong-way-banner" class="hidden">⚠ WRONG WAY</div>
+    <div id="event-feed"></div>
+
+    <div id="drift-popup" class="hidden">
+      <div class="drift-label">DRIFT</div>
+      <div class="drift-score-row">
+        <span id="drift-points">+0</span>
+        <span id="drift-mult">x1.0</span>
+      </div>
+    </div>
+
+    <!-- Bottom-left: Drift & Cash Session Stats -->
+    <div id="hud-bottom-left" class="hud-panel hidden">
+      <div class="stat-group">
+        <span class="stat-label">DRIFT SCORE</span>
+        <span id="hud-drift-total" class="stat-value gold">0</span>
+      </div>
+    </div>
+
+    <!-- Bottom-right: Speedometer, Gear, RPM, Nitro & Speedbreaker -->
+    <div id="hud-bottom-right" class="hud-panel speed-panel hidden">
+      <div class="speed-main">
+        <div class="gear-badge" id="hud-gear">1</div>
+        <div class="speed-readout">
+          <span id="hud-speed" class="speed-num">0</span>
+          <span class="speed-unit">KM/H</span>
+        </div>
+      </div>
+      <div class="nitro-row">
+        <span class="nitro-label rpm-label">RPM</span>
+        <div class="nitro-track">
+          <div id="rpm-fill" class="nitro-fill rpm-fill"></div>
+        </div>
+      </div>
+      <div class="nitro-row">
+        <span class="nitro-label">NOS</span>
+        <div class="nitro-track">
+          <div id="nitro-fill" class="nitro-fill"></div>
+        </div>
+      </div>
+      <div class="nitro-row">
+        <span class="nitro-label amber">SLO-MO</span>
+        <div class="nitro-track">
+          <div id="speedbreaker-fill" class="nitro-fill amber"></div>
+        </div>
+      </div>
+      <div class="speed-hints">
+        <span><kbd>Space</kbd> Drift</span>
+        <span><kbd>Shift</kbd> NOS</span>
+        <span><kbd>C</kbd> Slo-Mo</span>
+      </div>
+    </div>
+
+    <!-- Touch controls -->
+    <div id="touch-controls" class="hidden">
+      <div class="touch-left">
+        <button id="touch-left-btn" class="touch-btn">◀</button>
+        <button id="touch-right-btn" class="touch-btn">▶</button>
+      </div>
+      <div class="touch-right">
+        <button id="touch-slomo-btn" class="touch-btn slomo">SLO</button>
+        <button id="touch-drift-btn" class="touch-btn action">DRIFT</button>
+        <button id="touch-nitro-btn" class="touch-btn nitro">NOS</button>
+        <button id="touch-brake-btn" class="touch-btn">REV</button>
+        <button id="touch-gas-btn" class="touch-btn gas">GAS</button>
+      </div>
+    </div>
+
+    <!-- Start / Main Menu -->
+    <div id="menu-overlay" class="modal-overlay">
+      <div class="modal-card menu-card">
+        <div class="menu-top-bar">
+          <div class="brand-header">
+            <div class="brand-tag">NEED FOR SPEED • STREET EDITION</div>
+            <h1>APEX DRIFT: <span>UNDERGROUND</span></h1>
+          </div>
+          <div class="menu-wallet">
+            <div class="cash-display">
+              <span class="stat-label">BANK CASH</span>
+              <strong id="menu-cash">$1,500</strong>
+            </div>
+            <button id="btn-open-garage" class="garage-btn">🔧 GARAGE</button>
+          </div>
+        </div>
+
+        <div class="menu-section">
+          <div class="section-title">SELECT MODE</div>
+          <div class="pill-row" id="mode-selector">
+            <button class="pill-btn active" data-mode="race">🏁 Street Race</button>
+            <button class="pill-btn" data-mode="pursuit">🚨 Police Pursuit</button>
+            <button class="pill-btn" data-mode="timetrial">⏱ Time Trial</button>
+          </div>
+        </div>
+
+        <div class="menu-section">
+          <div class="section-title">SELECT DISTRICT</div>
+          <div class="card-grid" id="track-selector"></div>
+        </div>
+
+        <div class="menu-section">
+          <div class="section-title">SELECT RIDE</div>
+          <div class="card-grid" id="car-selector"></div>
+        </div>
+
+        <div class="menu-footer">
+          <div class="controls-legend">
+            <span><kbd>WASD</kbd>/<kbd>Arrows</kbd> Drive</span>
+            <span><kbd>Space</kbd> Drift</span>
+            <span><kbd>Shift</kbd> NOS</span>
+            <span><kbd>C</kbd> Slo-Mo</span>
+            <span><kbd>V</kbd> Camera</span>
+            <span><kbd>R</kbd> Reset</span>
+          </div>
+          <button id="btn-start" class="primary-btn">HIT THE STREETS</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Garage & Customization Modal -->
+    <div id="garage-overlay" class="modal-overlay hidden">
+      <div class="modal-card garage-card">
+        <div class="menu-top-bar">
+          <div>
+            <div class="brand-tag">UNDERGROUND TUNING SHOP</div>
+            <h2 style="margin:0">GARAGE &amp; UPGRADES</h2>
+          </div>
+          <div class="menu-wallet">
+            <div class="cash-display">
+              <span class="stat-label">BANK CASH</span>
+              <strong id="garage-cash">$1,500</strong>
+            </div>
+            <button id="btn-close-garage" class="secondary-btn">BACK</button>
+          </div>
+        </div>
+
+        <div class="garage-car-tabs" id="garage-car-tabs"></div>
+
+        <div class="garage-layout">
+          <div class="garage-preview-col">
+            <canvas id="garage-preview-canvas" width="320" height="220"></canvas>
+            <div id="garage-car-stats" class="garage-stats-box"></div>
+          </div>
+          <div class="garage-options-col">
+            <div class="menu-section">
+              <div class="section-title">PERFORMANCE UPGRADES</div>
+              <div id="garage-upgrades" class="upgrades-list"></div>
+            </div>
+            <div class="menu-section">
+              <div class="section-title">BODY PAINT</div>
+              <div id="garage-paints" class="swatch-row"></div>
+            </div>
+            <div class="menu-section">
+              <div class="section-title">NEON UNDERGLOW</div>
+              <div id="garage-neons" class="swatch-row"></div>
+            </div>
+            <div class="menu-section">
+              <div class="section-title">SPOILER / AERO</div>
+              <div id="garage-spoilers" class="pill-row"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pause Modal -->
+    <div id="pause-overlay" class="modal-overlay hidden">
+      <div class="modal-card compact-card">
+        <h2>PAUSED</h2>
+        <div class="modal-actions">
+          <button id="btn-resume" class="primary-btn">RESUME</button>
+          <button id="btn-restart" class="secondary-btn">RESTART</button>
+          <button id="btn-menu" class="secondary-btn">MAIN MENU</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Results Modal -->
+    <div id="results-overlay" class="modal-overlay hidden">
+      <div class="modal-card compact-card">
+        <div id="results-tag" class="brand-tag">EVENT COMPLETE</div>
+        <h2 id="results-title">1ST PLACE!</h2>
+        <div id="results-cash-banner" class="cash-earned-banner">+$0 EARNED</div>
+        <div id="results-table" class="results-table"></div>
+        <div id="results-stats" class="results-stats"></div>
+        <div class="modal-actions">
+          <button id="btn-play-again" class="primary-btn">RACE AGAIN</button>
+          <button id="btn-results-garage" class="garage-btn">🔧 OPEN GARAGE</button>
+          <button id="btn-results-menu" class="secondary-btn">MAIN MENU</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="src/webgl.js"></script>
+  <script src="src/tracks3d.js"></script>
+  <script src="src/audio.js"></script>
+  <script src="src/garage.js"></script>
+  <script src="src/car3d.js"></script>
+  <script src="src/game.js"></script>
+</body>
+</html>
